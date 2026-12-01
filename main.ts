@@ -11,7 +11,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildDossier } from './vendor/makefun-game.ts';
+import { buildDossier, DossierError } from './vendor/makefun-game.ts';
 
 // Anchor the repository to this file's own directory, never to the process
 // working directory — the grader runs us from anywhere.
@@ -44,8 +44,23 @@ freshDir(join(outputDir, 'screenshots'));
 rmSync(join(outputDir, 'dossier.json'), { force: true });
 
 copyTree(join(repoRoot, 'game'), join(outputDir, 'game'));
-copyTree(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'));
+// screenshots/ is a required deliverable, but a missing directory must fail
+// as a named dossier refusal (via buildDossier below), not as a raw copy
+// error: the kit's starter copies it only when present.
+if (existsSync(join(repoRoot, 'screenshots'))) {
+  copyTree(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'));
+}
 
-const dossier = buildDossier(outputDir, caps);
+let dossier: Uint8Array;
+try {
+  dossier = buildDossier(outputDir, caps);
+} catch (err) {
+  if (!(err instanceof DossierError)) throw err;
+  // A refusal names what the entry is missing or has over a cap; print it
+  // plainly and exit 1 instead of a stack trace. The grader keeps a run's
+  // output, so a local run is where this is read before submitting.
+  console.error(`main.ts: no dossier.json written: ${err.message}`);
+  process.exit(1);
+}
 writeFileSync(join(outputDir, 'dossier.json'), dossier);
 console.log(`wrote ${join(outputDir, 'dossier.json')} (${dossier.length} bytes)`);
