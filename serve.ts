@@ -26,8 +26,12 @@ const types: Record<string, string> = {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
-    let path = decodeURIComponent(url.pathname);
-    if (path === '/') path = '/game/index.html';
+    // Keep relative module imports under /game/ and preserve ?shot= and ?seed=.
+    if (url.pathname === '/' || url.pathname === '/game') {
+      res.writeHead(302, { location: '/game/' + url.search }).end();
+      return;
+    }
+    const path = decodeURIComponent(url.pathname);
     let file = join(root, normalize(path).replace(/^(\.\.[/\\])+/, ''));
     if (!file.startsWith(root + sep) && file !== root) {
       res.writeHead(403);
